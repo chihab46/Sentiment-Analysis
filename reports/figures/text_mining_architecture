@@ -1,0 +1,34 @@
+// Text Mining Pipeline
+digraph {
+	rankdir=TB size="8,10"
+	A [label="IMDb Movie Reviews
+Raw Dataset" shape=box]
+	B [label="Data Understanding
+Corpus size, labels,
+class distribution" shape=box]
+	C [label="Text Preprocessing
+HTML removal, lowercasing,
+stopwords, lemmatization" shape=box]
+	D [label="Text Representation
+TF-IDF
+Unigrams + Bigrams" shape=box]
+	E [label="Modeling
+Logistic Regression" shape=box]
+	F [label="Evaluation
+Accuracy, Precision,
+Recall, F1-score" shape=box]
+	G [label="Interpretation
+Confusion matrix,
+important features,
+error analysis" shape=box]
+	H [label="Final Output
+Positive / Negative
+Sentiment Prediction" shape=box]
+	A -> B
+	B -> C
+	C -> D
+	D -> E
+	E -> F
+	F -> G
+	G -> H
+}

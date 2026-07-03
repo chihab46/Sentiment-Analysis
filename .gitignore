@@ -1,0 +1,37 @@
+# Python environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local data and generated feature matrices
+data/
+
+# Serialized model binaries
+models/*.pkl
+
+# Large row-level interpretation exports
+results/interpretation/errors_with_confidence.csv
+results/interpretation/false_negatives.csv
+results/interpretation/false_positives.csv
+results/interpretation/misclassified_examples.csv
+
+# LaTeX build sidecars
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.nav
+*.out
+*.snm
+*.synctex.gz
+*.toc
+
+# Editor and OS files
+.agents/
+.vscode/
+.idea/
+.DS_Store

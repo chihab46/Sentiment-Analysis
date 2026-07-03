@@ -1,0 +1,445 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usetheme{default}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{ragged2e}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,shapes.geometric}
+
+\graphicspath{{figures/}}
+
+\definecolor{ProjectBlue}{HTML}{2B6CB0}
+\definecolor{ProjectBlueDark}{HTML}{173B68}
+\definecolor{ProjectGreen}{HTML}{1B7F5E}
+\definecolor{ProjectGreenLight}{HTML}{E7F5EF}
+\definecolor{ProjectRed}{HTML}{D62839}
+\definecolor{ProjectRedLight}{HTML}{FBEAEC}
+\definecolor{ProjectGray}{HTML}{1F2933}
+\definecolor{ProjectMuted}{HTML}{5E6A75}
+\definecolor{ProjectLight}{HTML}{F4F7FA}
+\definecolor{ProjectLine}{HTML}{D6DEE6}
+\definecolor{ProjectCanvas}{HTML}{FBFCFD}
+
+\setbeamercolor{normal text}{fg=ProjectGray,bg=ProjectCanvas}
+\setbeamercolor{structure}{fg=ProjectBlue}
+\setbeamercolor{frametitle}{fg=ProjectGray,bg=ProjectCanvas}
+\setbeamercolor{title}{fg=ProjectGray}
+\setbeamercolor{subtitle}{fg=ProjectMuted}
+\setbeamercolor{block title}{fg=ProjectBlueDark,bg=ProjectLight}
+\setbeamercolor{block body}{fg=ProjectGray,bg=white}
+\setbeamercolor{metric card}{fg=ProjectGray,bg=ProjectLight}
+\setbeamercolor{footline}{fg=ProjectMuted,bg=ProjectCanvas}
+
+\setbeamerfont{title}{size=\Huge,series=\bfseries}
+\setbeamerfont{subtitle}{size=\large}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamerfont{block title}{series=\bfseries}
+\setbeamerfont{footline}{size=\scriptsize}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}{\color{ProjectBlue}$\blacktriangleright$}
+\setbeamertemplate{itemize subitem}{\color{ProjectBlue}$\bullet$}
+\setbeamertemplate{blocks}[default]
+\setbeamertemplate{frametitle}{
+  \vspace{3.0mm}
+  \usebeamerfont{frametitle}\insertframetitle\par
+  \vspace{0.7mm}
+  {\color{ProjectBlue}\rule{18mm}{0.8pt}}
+  \vspace{0.5mm}
+}
+\setbeamertemplate{footline}{
+  \leavevmode
+  \begin{beamercolorbox}[wd=\dimexpr\paperwidth-1pt\relax,ht=4mm,dp=1.5mm]{footline}
+    \hspace*{7mm}IMDb sentiment analysis\hfill\insertframenumber/\inserttotalframenumber\hspace*{7mm}
+  \end{beamercolorbox}
+}
+
+\title[IMDb Sentiment Analysis]{IMDb Movie Review Sentiment Analysis}
+\subtitle{A tuned TF-IDF bigram pipeline that stays accurate, interpretable, and reproducible}
+\author{Chihab}
+\institute{SentimentsAnalysisProject}
+\date{June 2026}
+
+\newcommand{\metric}[3][ProjectBlue]{%
+  {\Large\bfseries\color{#1}#2}\\[-0.8mm]{\scriptsize\color{ProjectMuted}#3}%
+}
+
+\newcommand{\metriccard}[3][ProjectBlue]{%
+  \begin{beamercolorbox}[wd=\linewidth,sep=1.7mm,center]{metric card}
+    {\scriptsize\color{ProjectMuted}#2}\par
+    \vspace{0.8mm}
+    {\Large\bfseries\color{#1}#3}
+  \end{beamercolorbox}
+}
+
+\newcommand{\sectiondivider}[2]{%
+  \begin{frame}[plain]
+    \begin{tikzpicture}[remember picture,overlay]
+      \fill[ProjectCanvas] (current page.south west) rectangle (current page.north east);
+      \fill[ProjectBlue] (current page.south west) rectangle ([xshift=8mm]current page.north west);
+      \fill[ProjectBlueDark] ([xshift=8mm]current page.south west) rectangle ([xshift=10mm]current page.north west);
+      \node[anchor=west,text width=0.72\paperwidth] at ([xshift=18mm,yshift=9mm]current page.west) {
+        {\Huge\bfseries\color{ProjectGray}#1}\par\vspace{2.5mm}
+        {\large\color{ProjectMuted}#2}
+      };
+    \end{tikzpicture}
+  \end{frame}
+}
+
+\newcommand{\tightitems}{\setlength{\itemsep}{4pt}}
+\newcommand{\smalltightitems}{\setlength{\itemsep}{2pt}\small}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[ProjectCanvas] (current page.south west) rectangle (current page.north east);
+    \fill[ProjectBlueDark] (current page.south west) rectangle ([xshift=6mm]current page.north west);
+    \node[anchor=west,text width=0.56\paperwidth] at ([xshift=17mm,yshift=17mm]current page.west) {
+      {\Huge\bfseries\color{ProjectGray}IMDb Movie Review\\ Sentiment Analysis}\par
+      \vspace{3mm}
+      {\large\color{ProjectMuted}A tuned TF-IDF bigram pipeline that stays accurate, interpretable, and reproducible}\par
+      \vspace{9mm}
+      {\normalsize\bfseries Chihab}\par
+      {\small\color{ProjectMuted}SentimentsAnalysisProject \quad | \quad June 2026}
+    };
+  \end{tikzpicture}
+\end{frame}
+
+\begin{frame}{A Simple Classical Pipeline Reaches Nearly 90\% F1}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.23\textwidth}
+      \metriccard{F1-score}{0.8983}
+    \end{column}
+    \begin{column}{0.23\textwidth}
+      \metriccard{Test reviews}{25,000}
+    \end{column}
+    \begin{column}{0.23\textwidth}
+      \metriccard[ProjectRed]{Test errors}{2,547}
+    \end{column}
+    \begin{column}{0.23\textwidth}
+      \metriccard{Model runs}{20}
+    \end{column}
+  \end{columns}
+  \vspace{6mm}
+  \begin{block}{Main result}
+    \centering
+    \textbf{Tuned TF-IDF + Bigrams} with \textbf{Tuned Logistic Regression} gives the strongest balance of performance, transparency, and reproducibility.
+  \end{block}
+  \vspace{2mm}
+  \centering
+  {\small\color{ProjectMuted}The most useful gain came from improving the text representation, not from moving to a more complex model family.}
+\end{frame}
+
+\sectiondivider{Data and Pipeline}{Start from balanced IMDb labels, then keep every processing stage reproducible.}
+
+\begin{frame}{The Task Is Binary, Balanced, and Easy to Audit}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.43\textwidth}
+      \begin{itemize}
+        \tightitems
+        \item Goal: classify IMDb movie reviews as \textbf{positive} or \textbf{negative}.
+        \item Train split: \textbf{24,904} reviews.
+        \item Test split: \textbf{25,000} reviews.
+        \item Test set is exactly balanced: \textbf{12,500} positive and \textbf{12,500} negative reviews.
+        \item Balanced labels make F1, accuracy, precision, and recall easy to compare.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.53\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{dataset_class_balance_by_split.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The Pipeline Produces Reusable Artifacts at Each Stage}
+  \centering
+  \resizebox{0.94\textwidth}{!}{%
+  \begin{tikzpicture}[
+    stage/.style={draw=ProjectLine,fill=white,rounded corners=2pt,minimum width=26mm,minimum height=11mm,align=center,font=\scriptsize},
+    artifact/.style={font=\scriptsize\color{ProjectMuted},align=center,text width=28mm},
+    arrow/.style={-{Stealth[length=2mm]},thick,ProjectBlue}
+  ]
+    \node[stage] (raw) at (0,0) {Raw\\reviews};
+    \node[stage] (prep) at (32mm,0) {Preprocessed\\text};
+    \node[stage] (feat) at (64mm,0) {Sparse\\features};
+    \node[stage] (model) at (96mm,0) {Best\\model};
+    \node[stage] (report) at (128mm,0) {Reports and\\figures};
+
+    \draw[arrow] (raw) -- (prep);
+    \draw[arrow] (prep) -- (feat);
+    \draw[arrow] (feat) -- (model);
+    \draw[arrow] (model) -- (report);
+
+    \node[artifact] at (0,-18mm) {\texttt{data/raw/}};
+    \node[artifact] at (32mm,-18mm) {\texttt{data/processed/}};
+    \node[artifact] at (64mm,-18mm) {\texttt{data/features/}};
+    \node[artifact] at (96mm,-18mm) {\texttt{models/}};
+    \node[artifact] at (128mm,-18mm) {\texttt{reports/figures/}};
+  \end{tikzpicture}
+  }
+  \vspace{7mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Why this matters}
+        Each notebook has a clear role, and downstream artifacts can be regenerated instead of hand-maintained.
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Reporting output}
+        Final charts, model metadata, and interpretation tables all feed directly into the presentation.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Preprocessing Removes Noise Without Erasing Negation}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.43\textwidth}
+      \begin{itemize}
+        \tightitems
+        \item HTML tags, entities, punctuation, and casing artifacts are normalized.
+        \item Contractions are expanded before token filtering.
+        \item Stopword removal preserves sentiment-critical negation.
+        \item Lemmatization reduces vocabulary sparsity.
+        \item The resulting text is shorter, cleaner, and better suited to sparse vectorization.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.53\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{preprocessing_review_length_effect.png}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\sectiondivider{Model Selection}{Compare representation choices and classifiers separately so the gain is explainable.}
+
+\begin{frame}{Bigrams Capture Sentiment Phrases That Unigrams Miss}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{representation_top_words_overall.png}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \begin{block}{Representations compared}
+        \begin{itemize}
+          \smalltightitems
+          \item Bag of Words.
+          \item TF-IDF.
+          \item TF-IDF + Bigrams.
+          \item Tuned TF-IDF + Bigrams.
+        \end{itemize}
+      \end{block}
+      \begin{block}{Winning vectorizer}
+        \small
+        \texttt{max\_features=50000}\\
+        \texttt{ngram\_range=(1, 2)}\\
+        \texttt{min\_df=2, max\_df=0.95}\\
+        \texttt{sublinear\_tf=True}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The Experiment Grid Tests Features and Models Separately}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Feature side}
+        \begin{itemize}
+          \tightitems
+          \item 4 text representations.
+          \item Same train/test split.
+          \item Sparse matrices persisted for reproducibility.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Model side}
+        \begin{itemize}
+          \tightitems
+          \item Naive Bayes, Logistic Regression, and Linear SVM.
+          \item Tuned Logistic Regression and tuned Linear SVM variants.
+          \item F1-score used as the primary selection metric.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{5mm}
+  \centering
+  \metric{4 x 5 = 20}{comparable model runs}
+\end{frame}
+
+\begin{frame}{Tuning the Representation Moves the Needle Most}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.70\textwidth}
+      \centering
+      \includegraphics[height=0.76\textheight]{modeling_model_comparison_f1.png}
+    \end{column}
+    \begin{column}{0.27\textwidth}
+      \begin{block}{What changed}
+        \begin{itemize}
+          \smalltightitems
+          \item Best F1: \textbf{0.8983}.
+          \item Gain vs TF-IDF + Logistic Regression: \textbf{+0.0152}.
+          \item Gain vs TF-IDF + Bigrams + Logistic Regression: \textbf{+0.0085}.
+          \item Tuned Linear SVM was close, but slightly behind.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The Final Model Is Balanced Across Both Classes}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.23\textwidth}
+      \metriccard{Accuracy}{0.8981}
+    \end{column}
+    \begin{column}{0.23\textwidth}
+      \metriccard{Precision}{0.8970}
+    \end{column}
+    \begin{column}{0.23\textwidth}
+      \metriccard{Recall}{0.8995}
+    \end{column}
+    \begin{column}{0.23\textwidth}
+      \metriccard{F1-score}{0.8983}
+    \end{column}
+  \end{columns}
+  \vspace{4mm}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \includegraphics[height=0.52\textheight]{confusion_matrix.png}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{itemize}
+        \tightitems
+        \item True negatives: \textbf{11,209}.
+        \item True positives: \textbf{11,244}.
+        \item False positives: \textbf{1,291}.
+        \item False negatives: \textbf{1,256}.
+        \item Error rate: \textbf{10.19\%}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\sectiondivider{Interpretation}{Use coefficients and errors to explain what the model learned and where it breaks.}
+
+\begin{frame}{Positive Coefficients Are Intuitive and Auditable}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.64\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{top_positive_features.png}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{itemize}
+        \tightitems
+        \item Strong positive weights match human sentiment cues: \textit{great}, \textit{excellent}, \textit{love}, \textit{best}.
+        \item Coefficients explain which words push predictions toward positive.
+        \item This makes the model easier to inspect than a black-box classifier.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Negative Coefficients Expose Clear Failure Signals}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.64\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{top_negative_features.png}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{itemize}
+        \tightitems
+        \item Negative weights are semantically coherent: \textit{bad}, \textit{awful}, \textit{waste}, \textit{poor}.
+        \item The strongest single negative cue is \textit{bad}.
+        \item These weights also explain why mixed reviews can confuse a lexical model.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Most Remaining Errors Are Mixed or Context-Dependent}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Observed error profile}
+        \begin{itemize}
+          \tightitems
+          \item Total errors: \textbf{2,547} of \textbf{25,000}.
+          \item False positives: \textbf{1,291}.
+          \item False negatives: \textbf{1,256}.
+          \item Median confidence on errors: \textbf{0.632}.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{What the examples show}
+        \begin{itemize}
+          \tightitems
+          \item False positives often contain praise-like words inside an overall negative review.
+          \item False negatives often criticize context or social themes while the labeled review is positive.
+          \item Sarcasm, contrast, and long-distance discourse remain hard for sparse lexical features.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\sectiondivider{Takeaways}{The baseline is strong; the remaining opportunity is context and confidence.}
+
+\begin{frame}{Next Steps Should Target Confidence and Context}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Near-term}
+        \begin{itemize}
+          \tightitems
+          \item Add calibrated confidence thresholds.
+          \item Package the vectorizer and model as a single inference pipeline.
+          \item Track high-confidence errors for targeted review.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Next experiment}
+        \begin{itemize}
+          \tightitems
+          \item Compare compact transformer embeddings against this baseline.
+          \item Test whether context-aware features reduce mixed-review errors.
+          \item Keep interpretability checks as part of model selection.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Conclusion}
+  \begin{block}{Takeaway}
+    A tuned TF-IDF bigram representation with tuned Logistic Regression is a strong, interpretable baseline: nearly \textbf{90\% F1}, balanced class behavior, and clear coefficient-level explanations.
+  \end{block}
+  \vspace{4mm}
+  \begin{itemize}
+    \tightitems
+    \item What worked: representation tuning.
+    \item Why it worked: bigrams captured local sentiment context.
+    \item What remains hard: mixed sentiment, sarcasm, and discourse-level meaning.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[ProjectCanvas] (current page.south west) rectangle (current page.north east);
+    \node[align=center] at (current page.center) {
+      {\Huge\bfseries\color{ProjectGray}Thank you}\\[4mm]
+      {\small\color{ProjectMuted}Best model: Tuned TF-IDF + Bigrams + Tuned Logistic Regression \quad | \quad F1 = \textbf{0.8983}}
+    };
+  \end{tikzpicture}
+\end{frame}
+
+\end{document}

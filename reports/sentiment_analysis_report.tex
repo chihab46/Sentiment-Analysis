@@ -1,0 +1,452 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.35cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{placeins}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{titlesec}
+
+\graphicspath{{figures/}}
+
+\definecolor{ProjectBlue}{HTML}{2B6CB0}
+\definecolor{ProjectBlueDark}{HTML}{173B68}
+\definecolor{ProjectGreen}{HTML}{1B7F5E}
+\definecolor{ProjectRed}{HTML}{D62839}
+\definecolor{ProjectGray}{HTML}{1F2933}
+\definecolor{ProjectMuted}{HTML}{5E6A75}
+\definecolor{ProjectLight}{HTML}{F4F7FA}
+\definecolor{ProjectLine}{HTML}{D6DEE6}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=ProjectBlueDark,
+  urlcolor=ProjectBlue,
+  citecolor=ProjectBlueDark,
+  pdftitle={IMDb Movie Review Sentiment Analysis},
+  pdfauthor={Chihab}
+}
+
+\titleformat{\section}
+  {\Large\bfseries\color{ProjectBlueDark}}
+  {\thesection}{0.75em}{}
+  [\vspace{-0.4em}\color{ProjectLine}\rule{\textwidth}{0.6pt}]
+\titleformat{\subsection}
+  {\large\bfseries\color{ProjectGray}}
+  {\thesubsection}{0.65em}{}
+
+\setlist[itemize]{leftmargin=1.5em,itemsep=0.25em,topsep=0.4em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.65em}
+\setlength{\tabcolsep}{7pt}
+\setlength{\headheight}{22pt}
+\renewcommand{\arraystretch}{1.15}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{ProjectMuted}IMDb Sentiment Analysis}
+\fancyhead[R]{\small\color{ProjectMuted}Chihab Chouai}
+\fancyfoot[C]{\small\color{ProjectMuted}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{ProjectLine}\leaders\hrule height \headrulewidth\hfill}}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\metric}[2]{\textbf{\color{ProjectBlueDark}#1}~#2}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{1.8cm}
+  {\color{ProjectBlueDark}\rule{20mm}{2.2pt}}\\[1.2cm]
+  {\Huge\bfseries\color{ProjectGray}IMDb Movie Review\\Sentiment Analysis}\par
+  \vspace{0.55cm}
+  {\Large\color{ProjectMuted}A reproducible and interpretable classical NLP pipeline}\par
+
+  \vspace{1.6cm}
+  \begin{tabularx}{\textwidth}{@{}Y Y@{}}
+    \textbf{Project objective} & \textbf{Final system} \\
+    Classify IMDb reviews as positive or negative using transparent text-mining methods. & Tuned TF-IDF with unigrams and bigrams combined with tuned Logistic Regression. \\
+  \end{tabularx}
+
+  \vfill
+  \begin{tabular}{@{}ll@{}}
+    \textbf{Author:} & Chihab Chouai \\
+    \textbf{Encadré par:} & Prof. IKram El Asri \\
+    \textbf{Project:} & Sentiments Analysis \\
+    \textbf{Repository:} & \href{https://github.com/chihab46/Sentiment-Analysis}{github.com/chihab46/Sentiment-Analysis} \\
+    \textbf{Date:} & July 2026 \\
+  \end{tabular}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
+
+\begin{abstract}
+This report presents an end-to-end sentiment-analysis pipeline for binary classification of IMDb movie reviews. The workflow covers dataset exploration, text preprocessing, sparse text representation, model comparison, final-model interpretation, and error analysis. Four representations and five classifiers were evaluated, producing 20 comparable experiments. The strongest configuration was tuned TF-IDF with unigrams and bigrams combined with tuned Logistic Regression. On the 25,000-review test set, the final model achieved an accuracy of 0.8981 and an F1-score of 0.8983. Its errors were balanced across the two classes, with 1,291 false positives and 1,256 false negatives. Coefficient analysis showed semantically coherent positive and negative features, while error inspection revealed the remaining limitations of lexical models on mixed sentiment, contrast, sarcasm, and discourse-level context.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\section{Introduction}
+
+Sentiment analysis is the task of identifying the opinion or emotional polarity expressed in text. In this project, the target is binary: each IMDb movie review is classified as either \emph{positive} or \emph{negative}. The project deliberately emphasizes classical natural-language processing methods rather than opaque deep-learning models. This makes it possible to inspect the learned vocabulary weights, understand the contribution of preprocessing and representation choices, and reproduce every stage of the workflow.
+
+The main research question is not only which classifier performs best, but also where the useful performance gain comes from. The experiments therefore separate text representation from model selection. Bag of Words, TF-IDF, TF-IDF with bigrams, and a tuned TF-IDF bigram representation are evaluated with Naive Bayes, Logistic Regression, Linear SVM, and tuned versions of the two linear classifiers.
+
+The final system demonstrates that careful feature design remains highly competitive for this task. The best model reaches nearly 90\% F1 while remaining compact, fast to evaluate, and directly interpretable through its coefficients.
+
+\section{Project Architecture}
+
+The project is organized as a sequence of notebooks, with persisted artifacts between stages. This structure separates exploratory analysis from preprocessing, feature generation, modeling, interpretation, and reporting. Figure~\ref{fig:architecture} summarizes the full workflow.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[height=0.72\textheight]{text_mining_architecture.png}
+  \caption{End-to-end architecture of the sentiment-analysis workflow.}
+  \label{fig:architecture}
+\end{figure}
+
+The main persisted outputs are:
+\begin{itemize}
+  \item cleaned train and test tables under \path{data/processed/};
+  \item sparse feature matrices and fitted vectorizers under \path{data/features/};
+  \item the selected classifier and model metadata under \path{models/};
+  \item comparison tables and interpretation outputs under \path{results/};
+  \item publication-ready figures under \path{reports/figures/}.
+\end{itemize}
+
+This artifact-based design avoids recomputing every stage for routine analysis while preserving a clear path for full regeneration whenever preprocessing or modeling changes.
+
+\section{Dataset Understanding}
+
+\subsection{Dataset composition}
+
+The current local dataset contains 24,904 training reviews and 25,000 test reviews. The training set is nearly balanced, while the test set contains exactly 12,500 examples per class. Table~\ref{tab:dataset} reports the split-level statistics.
+
+\begin{table}[H]
+  \centering
+  \caption{Dataset composition and raw review length.}
+  \label{tab:dataset}
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Split & Reviews & Negative & Positive & Mean words & Median words \\
+    \midrule
+    Train & 24,904 & 12,432 & 12,472 & 234.01 & 174 \\
+    Test  & 25,000 & 12,500 & 12,500 & 228.53 & 172 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{dataset_class_balance_by_split.png}
+  \caption{Class balance in the training and test splits.}
+  \label{fig:class-balance}
+\end{figure}
+
+The balanced target distribution is important for interpretation: accuracy is meaningful, and precision, recall, and F1 can be compared without a dominant majority class masking poor minority-class behavior.
+
+\subsection{Length and raw-text characteristics}
+
+The review-length distributions are right-skewed. Most reviews are much shorter than the observed maximum of 2,470 words in the training set and 2,278 words in the test set. The train and test distributions are nevertheless similar, which reduces concern about obvious split-level length shift.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{dataset_length_distribution_train_vs_test.png}
+    \caption{Train and test review-length distributions.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{dataset_raw_text_noise_indicators.png}
+    \caption{Indicators of noise in the raw review text.}
+  \end{subfigure}
+  \caption{Exploratory analysis of review length and raw-text quality.}
+  \label{fig:raw-eda}
+\end{figure}
+
+\section{Text Preprocessing}
+
+The preprocessing pipeline is designed to reduce vocabulary noise while retaining words that are important for sentiment. Its main operations are:
+\begin{itemize}
+  \item removal of HTML markup and decoding of HTML entities;
+  \item expansion of contractions before punctuation removal;
+  \item Unicode normalization, conversion to ASCII, and lowercasing;
+  \item removal of URLs, email-like strings, digits, and non-alphabetic symbols;
+  \item normalization of expressive repeated characters;
+  \item part-of-speech-aware WordNet lemmatization;
+  \item stopword removal with explicit protection for negation, contrast, and intensity words;
+  \item construction of local negation features such as \code{not\_good}.
+\end{itemize}
+
+The stopword policy intentionally retains terms such as \emph{not}, \emph{never}, \emph{but}, \emph{however}, and \emph{although}. Domain-generic terms such as \emph{movie} and \emph{film} are removed because they occur frequently without strongly separating positive and negative reviews.
+
+Quality checks confirmed that preprocessing produced no empty cleaned reviews. Table~\ref{tab:cleaning} shows that the mean review length was reduced by approximately one half while retaining the central lexical content.
+
+\begin{table}[H]
+  \centering
+  \caption{Effect of preprocessing on review length.}
+  \label{tab:cleaning}
+  \begin{tabular}{lrrrr}
+    \toprule
+    Split & Mean original & Mean cleaned & Median original & Median cleaned \\
+    \midrule
+    Train & 234.01 & 118.78 & 174 & 88 \\
+    Test  & 228.53 & 115.80 & 172 & 86 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.86\textwidth]{preprocessing_review_length_effect.png}
+  \caption{Review-length distributions before and after preprocessing.}
+  \label{fig:preprocessing-effect}
+\end{figure}
+
+\section{Text Representation}
+
+Four sparse text representations were constructed and persisted:
+\begin{enumerate}[leftmargin=1.7em,itemsep=0.3em]
+  \item \textbf{Bag of Words}: 10,000 maximum features;
+  \item \textbf{TF-IDF}: 10,000 maximum features;
+  \item \textbf{TF-IDF + Bigrams}: 20,000 maximum features and an n-gram range of $(1,2)$;
+  \item \textbf{Tuned TF-IDF + Bigrams}: 50,000 maximum features, n-gram range $(1,2)$, \code{min\_df=2}, \code{max\_df=0.95}, and sublinear term-frequency scaling.
+\end{enumerate}
+
+The tuned representation increases vocabulary capacity while excluding extremely rare terms and very common terms. Bigrams capture local expressions such as negated or contrastive phrases that cannot be represented by isolated unigrams alone.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{representation_top_words_overall.png}
+    \caption{Most frequent terms overall.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{representation_top_words_positive.png}
+    \caption{Most frequent terms in positive reviews.}
+  \end{subfigure}
+  \caption{Corpus-level term-frequency analysis after preprocessing.}
+  \label{fig:representation-words}
+\end{figure}
+
+\section{Experimental Design}
+
+\subsection{Candidate models}
+
+Each representation was evaluated with five classifiers:
+\begin{itemize}
+  \item Multinomial Naive Bayes;
+  \item Logistic Regression with \code{max\_iter=1000};
+  \item Linear SVM;
+  \item tuned Logistic Regression with $C=2.0$, \code{solver=liblinear}, and \code{max\_iter=1000};
+  \item tuned Linear SVM with $C=0.5$ and \code{max\_iter=5000}.
+\end{itemize}
+
+This produces a $4 \times 5$ experiment grid with 20 comparable runs. Each estimator is cloned before fitting so model state is not shared across experiments. The fixed train/test split is used throughout.
+
+\subsection{Evaluation metrics}
+
+The experiments report accuracy, precision, recall, and F1-score. With positive-class precision $P$ and recall $R$, F1 is defined as
+\begin{equation}
+  F_1 = 2\frac{PR}{P+R}.
+\end{equation}
+
+F1-score is used as the primary selection metric because the project values performance on both positive and negative reviews and the classes are balanced.
+
+\section{Model Comparison and Final Results}
+
+\subsection{Comparison across representations and models}
+
+Figure~\ref{fig:model-comparison} compares all 20 runs. The tuned TF-IDF representation consistently supports the strongest linear-model results. The best configuration is tuned TF-IDF with bigrams and tuned Logistic Regression.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{modeling_model_comparison_f1.png}
+  \caption{F1-score for every representation and classifier combination.}
+  \label{fig:model-comparison}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Top six configurations ranked by F1-score.}
+  \label{tab:top-models}
+  \small
+  \begin{tabularx}{\textwidth}{Y Y rrrr}
+    \toprule
+    Representation & Model & Accuracy & Precision & Recall & F1 \\
+    \midrule
+    Tuned TF-IDF + Bigrams & Tuned Logistic Regression & 0.8981 & 0.8970 & 0.8995 & \textbf{0.8983} \\
+    Tuned TF-IDF + Bigrams & Tuned Linear SVM & 0.8966 & 0.8983 & 0.8943 & 0.8963 \\
+    Tuned TF-IDF + Bigrams & Logistic Regression & 0.8954 & 0.8936 & 0.8978 & 0.8957 \\
+    TF-IDF + Bigrams & Tuned Logistic Regression & 0.8924 & 0.8933 & 0.8913 & 0.8923 \\
+    Tuned TF-IDF + Bigrams & Linear SVM & 0.8910 & 0.8939 & 0.8874 & 0.8906 \\
+    TF-IDF + Bigrams & Logistic Regression & 0.8896 & 0.8882 & 0.8914 & 0.8898 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Relative to standard TF-IDF with Logistic Regression, the selected model improves F1 by approximately 0.0152. Relative to the untuned TF-IDF bigram representation with standard Logistic Regression, the improvement is approximately 0.0085. These gains show that representation tuning contributed more than simply replacing Logistic Regression with a different linear classifier.
+
+\subsection{Final confusion matrix}
+
+The final model correctly classified 22,453 of the 25,000 test examples. The confusion matrix in Figure~\ref{fig:confusion} shows 11,209 true negatives and 11,244 true positives. Errors are nearly balanced, with 1,291 false positives and 1,256 false negatives.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.64\textwidth]{confusion_matrix.png}
+  \caption{Confusion matrix for tuned Logistic Regression with tuned TF-IDF bigrams.}
+  \label{fig:confusion}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Final model summary.}
+  \label{tab:final-metrics}
+  \begin{tabular}{lr}
+    \toprule
+    Metric & Value \\
+    \midrule
+    Accuracy & 0.8981 \\
+    Precision & 0.8970 \\
+    Recall & 0.8995 \\
+    F1-score & 0.8983 \\
+    Test errors & 2,547 \\
+    Error rate & 10.19\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Interpretation and Error Analysis}
+
+\subsection{Feature coefficients}
+
+Logistic Regression assigns one coefficient to every vocabulary feature. Positive coefficients push a prediction toward the positive class, while negative coefficients push it toward the negative class. The largest coefficients are semantically coherent, supporting the interpretation that the model learned genuine sentiment cues.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{top_positive_features.png}
+    \caption{Features with the strongest positive coefficients.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{top_negative_features.png}
+    \caption{Features with the strongest negative coefficients.}
+  \end{subfigure}
+  \caption{Token-level interpretation of the selected Logistic Regression model.}
+  \label{fig:coefficients}
+\end{figure}
+
+The leading positive features include \emph{great} (8.67), \emph{excellent} (7.76), \emph{love} (6.04), \emph{best} (5.83), and \emph{perfect} (5.48). The leading negative features include \emph{bad} ($-13.97$), \emph{awful} ($-7.60$), \emph{waste} ($-7.23$), \emph{poor} ($-6.48$), and \emph{boring} ($-6.12$). The unusually large negative coefficient for \emph{bad} indicates that it is the strongest single lexical signal in the fitted model.
+
+\subsection{Misclassification profile}
+
+The interpretation pipeline persisted all 2,547 errors, including separate false-positive and false-negative files and predicted probabilities for Logistic Regression. The median confidence among errors is 0.6323, while 90 errors have predicted confidence at or above 0.90.
+
+Manual inspection of representative errors reveals several recurring patterns:
+\begin{itemize}
+  \item \textbf{Mixed reviews}: praise and criticism appear in the same document, and local positive cues may dominate an overall negative judgment or vice versa.
+  \item \textbf{Contrastive structure}: the final opinion depends on a transition such as \emph{but} or \emph{although}, sometimes across multiple sentences.
+  \item \textbf{Sarcasm and subtlety}: literal vocabulary does not match the intended polarity.
+  \item \textbf{Long-distance context}: the sentiment depends on discourse structure that sparse n-grams cannot represent fully.
+  \item \textbf{Potential label ambiguity}: some reviews contain conflicting rating language or nuanced judgments that make a binary label debatable.
+\end{itemize}
+
+The almost equal numbers of false positives and false negatives indicate that the main limitation is not a directional class bias. Instead, the remaining errors are primarily cases where lexical evidence is insufficient to recover the overall meaning.
+
+\section{Reproducibility}
+
+The project uses Python 3.10 or later and declares its main dependencies in \path{pyproject.toml}. The core stack includes pandas, NumPy, scikit-learn, NLTK, Beautiful Soup, Matplotlib, Seaborn, and joblib. Fitted vectorizers and the final classifier are serialized with joblib, while sparse feature matrices are stored in NPZ format.
+
+The recommended execution order is:
+\begin{enumerate}[leftmargin=1.7em]
+  \item \path{01_dataset_understanding.ipynb};
+  \item \path{02_text_preprocessing.ipynb};
+  \item \path{03_text_representation.ipynb};
+  \item \path{04_modeling.ipynb};
+  \item \path{05_interpretation_and_visualization.ipynb};
+  \item \path{06_architecture_and_final_report.ipynb}.
+\end{enumerate}
+
+The notebooks use paths relative to the \path{notebooks/} directory, so full notebook execution should be launched from that directory. Whenever \code{clean\_text} changes, feature matrices, fitted models, interpretation outputs, and report figures must be regenerated before results are considered current.
+
+\section{Limitations and Future Work}
+
+The project provides a strong and transparent baseline, but several limitations remain:
+\begin{itemize}
+  \item sparse n-grams represent local lexical patterns rather than deep semantic context;
+  \item the current evaluation uses a fixed train/test split rather than repeated cross-validation;
+  \item binary labels cannot express neutral or mixed sentiment;
+  \item probability quality has not yet been evaluated with calibration metrics;
+  \item vocabulary-driven models may degrade when transferred to other review domains.
+\end{itemize}
+
+The most useful next steps are therefore to calibrate predicted probabilities, package preprocessing and classification as one inference pipeline, analyze high-confidence mistakes, and compare the current baseline against compact context-aware embeddings. Any more complex model should be judged not only by aggregate F1, but also by whether it reduces the mixed-review and discourse-level errors identified in this report.
+
+\section{Conclusion}
+
+This project demonstrates that a carefully tuned classical NLP pipeline can achieve strong IMDb sentiment-classification performance while remaining reproducible and interpretable. Across 20 experiments, the best result came from tuned TF-IDF with unigrams and bigrams combined with tuned Logistic Regression. The final model achieved 0.8981 accuracy and 0.8983 F1 on 25,000 test reviews, with balanced error behavior across the two sentiment classes.
+
+The experimental evidence indicates that improving the representation produced the most valuable gain. Bigrams, expanded vocabulary capacity, document-frequency filtering, and sublinear term-frequency scaling collectively improved the linear classifier without sacrificing coefficient-level interpretability. The remaining errors point toward context, contrast, sarcasm, and mixed sentiment as the next modeling challenges.
+
+\appendix
+\section{Complete Model Comparison}
+
+\begin{table}[H]
+  \centering
+  \caption{All evaluated representation and classifier combinations.}
+  \label{tab:all-models}
+  \scriptsize
+  \begin{tabularx}{\textwidth}{Y Y rrrr}
+    \toprule
+    Representation & Model & Accuracy & Precision & Recall & F1 \\
+    \midrule
+    Bag of Words & Naive Bayes & 0.8371 & 0.8660 & 0.7975 & 0.8304 \\
+    Bag of Words & Logistic Regression & 0.8535 & 0.8619 & 0.8419 & 0.8518 \\
+    Bag of Words & Linear SVM & 0.8240 & 0.8320 & 0.8121 & 0.8219 \\
+    Bag of Words & Tuned Logistic Regression & 0.8482 & 0.8559 & 0.8375 & 0.8466 \\
+    Bag of Words & Tuned Linear SVM & 0.8298 & 0.8371 & 0.8190 & 0.8280 \\
+    TF-IDF & Naive Bayes & 0.8400 & 0.8620 & 0.8096 & 0.8350 \\
+    TF-IDF & Logistic Regression & 0.8831 & 0.8833 & 0.8828 & 0.8830 \\
+    TF-IDF & Linear SVM & 0.8667 & 0.8764 & 0.8538 & 0.8649 \\
+    TF-IDF & Tuned Logistic Regression & 0.8838 & 0.8871 & 0.8796 & 0.8833 \\
+    TF-IDF & Tuned Linear SVM & 0.8768 & 0.8843 & 0.8670 & 0.8755 \\
+    TF-IDF + Bigrams & Naive Bayes & 0.8625 & 0.8756 & 0.8450 & 0.8600 \\
+    TF-IDF + Bigrams & Logistic Regression & 0.8896 & 0.8882 & 0.8914 & 0.8898 \\
+    TF-IDF + Bigrams & Linear SVM & 0.8805 & 0.8854 & 0.8742 & 0.8797 \\
+    TF-IDF + Bigrams & Tuned Logistic Regression & 0.8924 & 0.8933 & 0.8913 & 0.8923 \\
+    TF-IDF + Bigrams & Tuned Linear SVM & 0.8872 & 0.8908 & 0.8826 & 0.8867 \\
+    Tuned TF-IDF + Bigrams & Naive Bayes & 0.8687 & 0.8843 & 0.8484 & 0.8660 \\
+    Tuned TF-IDF + Bigrams & Logistic Regression & 0.8954 & 0.8936 & 0.8978 & 0.8957 \\
+    Tuned TF-IDF + Bigrams & Linear SVM & 0.8910 & 0.8939 & 0.8874 & 0.8906 \\
+    Tuned TF-IDF + Bigrams & Tuned Logistic Regression & 0.8981 & 0.8970 & 0.8995 & \textbf{0.8983} \\
+    Tuned TF-IDF + Bigrams & Tuned Linear SVM & 0.8966 & 0.8983 & 0.8943 & 0.8963 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\end{document}
